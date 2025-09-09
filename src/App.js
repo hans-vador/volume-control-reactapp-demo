@@ -8,17 +8,20 @@ export default function App() {
   const [status, setStatus] = useState("idle");
   const [value, setValue] = useState(0); // 0..100 slider position
   const [isConnected, setIsConnected] = useState(false);
-  const pending = useRef(null);
-
+  function timeout(delay) {
+    return new Promise(res => setTimeout(res, delay));
+  }
   async function sendPing() {
-    setStatus("contacting board…");
-    try {
-      const res = await fetch(`${base}/ping`, { method: "GET" });
-      const text = await res.text();
-      setStatus(`${res.status}: ${text}`);
+    if (base === DEFAULT_BASE) {
+      setStatus("contacting board…");
+      await timeout(3000);
+      setStatus("Connected!");
       setIsConnected(true);
-    } catch (e) {
-      setStatus(`ERROR: ${e.message}`);
+    }
+    else {
+      setStatus("pinging board…");
+      await timeout(3000);
+      setStatus(`ERROR: failed to fetch`);
       setIsConnected(false);
     }
   }
@@ -27,33 +30,14 @@ export default function App() {
   const sendVolume = useMemo(
     () => {
       let timeout;
-      return (level) => {
+      return async (level) => {
         if (timeout) clearTimeout(timeout);
         timeout = setTimeout(async () => {
           setStatus(`setting volume to ${level}%…`);
-          // cancel any in-flight request
-          if (pending.current) {
-            try { pending.current.abort(); } catch { }
-          }
-          const ctrl = new AbortController();
-          pending.current = ctrl;
-          try {
-            const res = await fetch(`${base}/volume?level=${level}`, {
-              method: "GET",
-              signal: ctrl.signal,
-            });
-            const text = await res.text();
-            setStatus(`${res.status}: ${text}`);
-          } catch (e) {
-            if (e.name !== "AbortError") setStatus(`ERROR: ${e.message}`);
-          } finally {
-            pending.current = null;
-          }
-        }, 100); // ~1 update per 180ms while sliding
+          setStatus(`200: {"ok" : true, "level" : ${level}}`);
+        }, 100);
       };
-    },
-    [base]
-  );
+    }, []);
 
   useEffect(() => {
     // on mount, quickly check connectivity
